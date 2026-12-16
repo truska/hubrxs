@@ -1,6 +1,9 @@
 <?php
 if (PHP_SAPI !== 'cli') { http_response_code(404); exit; }
 // Does not run imports or send real email. Run with a captured sendmail_path.
+if (!getenv('IMPORT_ALERT_CAPTURE_DIR') || !str_contains((string) ini_get('sendmail_path'), getenv('IMPORT_ALERT_CAPTURE_DIR') . '/mail.sh')) {
+    throw new RuntimeException('Set IMPORT_ALERT_CAPTURE_DIR and use its mail.sh as the captured sendmail_path.');
+}
 define('IMPORT_ALERT_TEST', true);
 require __DIR__ . '/import-alerts.php';
 function check(bool $ok, string $message): void { if (!$ok) throw new RuntimeException($message); }
@@ -18,4 +21,6 @@ foreach(['Portal Inventory: FAILED','SO Portal Lines: COMPLETE','2114 / 2114','6
 check(!str_contains(import_alert_safe_error('Failed https://user:pass@example.com/feed?token=abc'), 'pass'), 'URL credential redaction');
 check(!str_contains(import_alert_safe_error('SQLSTATE password secret'), 'secret'), 'internal error redaction');
 check(import_alert_deliver(['to'=>['admin@example.invalid','admin2@example.invalid'],'bcc'=>['copy@example.invalid'],'from'=>'sender@example.invalid'],$report),'capture transport');
+$captured = file_get_contents(getenv('IMPORT_ALERT_CAPTURE_DIR') . '/message.eml');
+foreach (['To: admin@example.invalid, admin2@example.invalid', 'Bcc: copy@example.invalid', 'From: RX Source Hub <sender@example.invalid>', 'Subject: [RX Source Hub] Scheduled import FAILED', 'Content-Type: text/plain; charset=UTF-8'] as $header) check(str_contains($captured, $header), 'captured header: ' . $header);
 echo "PASS: mixed outcomes, row counts, failure diagnostics, redaction and captured delivery\n";

@@ -47,7 +47,7 @@ uses example.invalid recipients and never invokes imports. Example:
 
     capture=$(mktemp -d)
     printf '#!/bin/sh\ncat > "%s/message.eml"\n' "$capture" > "$capture/mail.sh"
-    php -d "sendmail_path=/bin/sh $capture/mail.sh" ops/imports/test-import-alerts.php
+    IMPORT_ALERT_CAPTURE_DIR="$capture" php -d "sendmail_path=/bin/sh $capture/mail.sh" ops/imports/test-import-alerts.php
     cat "$capture/message.eml"
     rm -r "$capture"
 
