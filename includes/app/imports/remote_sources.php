@@ -2,6 +2,10 @@
 require_once __DIR__ . '/../auth.php';
 require_once __DIR__ . '/portal_inventory.php';
 
+function hub_imports_paused(): bool {
+  return is_file(dirname(__DIR__, 4) . '/private/imports.paused');
+}
+
 function hub_import_crypto_key(): string {
   global $DB_PASS;
 
@@ -387,6 +391,9 @@ function hub_import_upsert_source(array $input): int {
 }
 
 function hub_import_fetch_body(array $source): array {
+  if (hub_imports_paused()) {
+    return ['ok' => false, 'body' => '', 'error' => 'Imports are paused by the site operator.'];
+  }
   // Validate again at fetch time: existing database rows may predate HTTPS enforcement.
   $url = trim((string) ($source['source_url'] ?? ''));
   if (filter_var($url, FILTER_VALIDATE_URL) === false || strtolower((string) parse_url($url, PHP_URL_SCHEME)) !== 'https') {
@@ -666,6 +673,9 @@ function hub_import_apply_handler(array $source, int $fetchId, array $rows): int
 }
 
 function hub_import_run_source(int $sourceId, ?int $triggeredBy = null, bool $force = false): array {
+  if (hub_imports_paused()) {
+    return ['ok' => false, 'message' => 'Imports are paused by the site operator.'];
+  }
   global $pdo, $DB_OK;
   if (!$DB_OK || !($pdo instanceof PDO)) {
     return ['ok' => false, 'message' => 'Database not available.'];
@@ -733,6 +743,9 @@ function hub_import_run_source(int $sourceId, ?int $triggeredBy = null, bool $fo
 }
 
 function hub_import_run_all(?int $triggeredBy = null, bool $force = false): array {
+  if (hub_imports_paused()) {
+    return [['source' => ['name' => 'All imports'], 'result' => ['ok' => false, 'message' => 'Imports are paused by the site operator.']]];
+  }
   $results = [];
   foreach (hub_import_list_sources(false) as $source) {
     $results[] = ['source' => $source, 'result' => hub_import_run_source((int) $source['id'], $triggeredBy, $force)];
